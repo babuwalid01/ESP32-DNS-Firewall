@@ -8,7 +8,7 @@
 // ৪টি এক্সটার্নাল এলইডি ইন্ডিকেটর পিন
 const int LED_GREEN  = 12;  // ওয়াইফাই সচল থাকলে স্থায়ী জ্বলবে
 const int LED_YELLOW = 14;  // ওয়াইফাই কানেক্ট হওয়ার সময় ব্লিংক করবে
-const int LED_RED    = 27;  // গেম বা ক্ষতিকর অ্যাডাল্ট কন্টেন্ট挡 হলে জ্বলবে
+const int LED_RED    = 27;  // গেম বা ক্ষতিকর অ্যাডাল্ট কন্টেন্ট ব্লক হলে জ্বলবে
 const int LED_BLUE   = 26;  // ডাটা প্রসেস এবং হার্টবিট ইন্ডিকেটর
 
 // অন-বোর্ড ডি২ (GPIO 2) এলইডি - মেমোরি কার্ড রিড/রাইট ইন্ডিকেটর (HDD LED)
@@ -20,7 +20,7 @@ const int chipSelect = 5; // SD কার্ডের CS পিন
 AsyncUDP udpServer;
 WebServer webServer(80);
 
-// লিঙ্কার এরর সমাধান এবং গ্লোবাল সকেট স্টেবিলিটির জন্য WiFiUDP
+// লিঙ্কার এরর (collect2.exe) সমাধান করতে WiFiUDP অবজেক্টটি গলোবালি ডিক্লেয়ার করা হলো
 WiFiUDP udpClient; 
 
 // === ক্লাউডফ্লেয়ার অ্যাডাল্ট + ম্যালওয়্যার ফিল্টারিং আইপি ===
@@ -28,8 +28,7 @@ IPAddress safeDNS(1, 1, 1, 3);         // Primary DNS
 IPAddress secondaryDNS(1, 0, 0, 3);    // Secondary DNS
 
 const String DEVELOPER_NAME = "Walid Ul Islam (Self-Educated)";
-// আপনার নতুন এবং আপডেটেড অফিশিয়াল ভার্সন নাম্বার
-const String PROJECT_VERSION = "v6.0.0 (Anti-Crash Stable)";
+const String PROJECT_VERSION = "v6.0.0 (SD Icon + Live Monitor - Stable)";
 
 // NTP সার্ভার সেটিংস (বাংলাদেশ টাইমজোন GMT+6)
 const char* ntpServer = "pool.ntp.org";
@@ -155,7 +154,7 @@ bool isDomainBlocked(String requestedDomain) {
 }
 
 void handleRoot() {
-  if (!webServer.authenticate("WALID", "1988") && !webServer.authenticate("walid", "1988")) {
+  if (!webServer.authenticate("YOUR_ADMIN_USERNAME", "YOUR_ADMIN_PASSWORD")) {
     return webServer.requestAuthentication();
   }
 
@@ -174,6 +173,7 @@ void handleRoot() {
   float tempC = getChipTemperatureC();
   float tempF = (tempC * 1.8) + 32;
 
+  // মেমোরি কার্ডের বর্তমান লাইভ সংযোগ অবস্থা
   bool sdStatus = checkSDCardStatus();
 
   String html = F("<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1'>");
@@ -185,6 +185,7 @@ void handleRoot() {
   html += F(".version { color: #94a3b8; font-size: 14px; margin-bottom: 15px; }");
   html += F(".clock-container { background: #0f172a; padding: 10px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #3b82f6; font-size: 16px; font-weight: bold; color: #38bdf8; letter-spacing: 0.5px; }");
   
+  // SD Card লাইভ মনিটর বক্সের স্টাইল
   html += F(".sd-container { background: #0f172a; padding: 12px; border-radius: 8px; margin-bottom: 15px; border: 1px solid ");
   html += String(sdStatus ? "#10b981" : "#ef4444");
   html += F("; font-size: 15px; font-weight: bold; color: ");
@@ -221,8 +222,10 @@ void handleRoot() {
   html += F("<div class='version'>System Version: "); html += PROJECT_VERSION; html += F("</div>");
   html += F("<div class='clock-container'>🕒 System Time: "); html += currentDateTime; html += F("</div>");
   
+// ড্যাশবোর্ডে মেমোরি কার্ডের লাইভ ডাইনামিক আধুনিক আইকন
 if (sdStatus) {
   html += F("<div class='sd-container'>");
+  // SVG কোড দিয়ে তৈরি নিখুঁত মাইক্রো এসডি কার্ডের আইকন
   html += F("<svg viewBox='0 0 24 24' width='20' height='20' fill='currentColor' style='vertical-align: middle; margin-right: 8px; display: inline-block;'>");
   html += F("<path d='M18 2H10L6 6v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM9 4h1v4H9V4zm2 0h1v4h-1V4zm2 0h1v4h-1V4zm2 0h1v4h-1V4z'/>");
   html += F("</svg>");
@@ -270,7 +273,7 @@ void handleReset() {
 }
 
 void handleShutdown() {
-  if (!webServer.authenticate("YOUR_ADMIN_USERNAME", "YOUR_ADMIN_PASSWORD")) {
+  if (!webServer.authenticate("WALID", "1988") && !webServer.authenticate("walid", "1988")) {
     return webServer.requestAuthentication();
   }
   
@@ -336,9 +339,6 @@ void setup() {
   webServer.on("/shutdown", handleShutdown); 
   webServer.begin();
 
-  // গ্লোবাল সকেট কানেকশনটি ব্যাকগ্রাউন্ডে রেডি রাখা হলো (Memory Leak Protection)
-  udpClient.begin(DNS_PORT + 1);
-
   if(udpServer.listen(DNS_PORT)) {
     udpServer.onPacket([](AsyncUDPPacket packet) {
       uint8_t* packetBuffer = packet.data();
@@ -380,11 +380,9 @@ void setup() {
           response[2] = 0x81; response[3] = 0x80; response[6] = 0x00; response[7] = 0x01; 
           int p = packetSize;
           response[p++] = 0xc0; response[p++] = 0x0c;             
-          // আইপি এড্রেস 0.0.0.0 রিটার্ন করে সাইট ব্লক করা
           response[p++] = 0x00; response[p++] = 0x01;             
           response[p++] = 0x00; response[p++] = 0x01;             
           response[p++] = 0x00; response[p++] = 0x00; response[p++] = 0x00; response[p++] = 0x3c; 
-          // ডেটা সাইজ ৪ বাইট
           response[p++] = 0x00; response[p++] = 0x04;             
           response[p++] = 0; response[p++] = 0; response[p++] = 0; response[p++] = 0; 
           
@@ -395,21 +393,16 @@ void setup() {
           blueLogTimer = millis();
           blueIsActive = true;
           
-          // গ্লোবালি ব্যাকগ্রাউন্ড সকেটে ক্লাউডফ্লেয়ারের কাছে ডেটা রিকোয়েস্ট পাঠানো
           udpClient.beginPacket(safeDNS, 53);
           udpClient.write(packetBuffer, packetSize);
           udpClient.endPacket();
           
           int replySize = 0;
           int timeout = 0;
-          
-          // delay(1) এর পরিবর্তে মাইক্রো-সেকেন্ড টাইমিং ব্যবহার করে WDT ক্র্যাশ এড়ানো হলো
-          while (!replySize && timeout < 60) { 
+          while (!replySize && timeout < 30) { 
             replySize = udpClient.parsePacket();
-            if(!replySize) {
-              delayMicroseconds(500); 
-              timeout++;
-            }
+            delay(1); 
+            timeout++;
           }
           
           if (!replySize) {
@@ -419,23 +412,19 @@ void setup() {
             udpClient.endPacket();
             
             timeout = 0;
-            while (!replySize && timeout < 60) {
+            while (!replySize && timeout < 30) {
               replySize = udpClient.parsePacket();
-              if(!replySize) {
-                delayMicroseconds(500);
-                timeout++;
-              }
+              delay(1);
+              timeout++;
             }
           }
           
           if (replySize) {
             uint8_t replyBuffer[512];
             int readSize = udpClient.read(replyBuffer, 512);
-            if(readSize > 0) {
-              packet.write(replyBuffer, readSize);
-            }
+            packet.write(replyBuffer, readSize);
           }
-          // এখানে সকেটটি স্টপ (.stop()) করা যাবে না, সকেট ব্যাকগ্রাউন্ডে পরবর্তী ট্রাফিকের জন্য ওপেন থাকবে
+          udpClient.stop();
         }
       }
     });
